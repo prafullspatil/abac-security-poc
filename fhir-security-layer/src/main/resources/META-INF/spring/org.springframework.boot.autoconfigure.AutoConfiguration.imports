@@ -1,0 +1,4 @@
+com.mb.fhir_security_layer.autoconfigure.FhirAccessCacheAutoConfiguration
+com.mb.fhir_security_layer.autoconfigure.FhirSecurityAutoConfiguration
+com.mb.fhir_security_layer.autoconfigure.FhirSecurityWebAutoConfiguration
+com.mb.fhir_security_layer.autoconfigure.FhirAccessInterceptorAutoConfiguration

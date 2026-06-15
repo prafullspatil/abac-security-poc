@@ -1,0 +1,94 @@
+spring:
+  application:
+    name: fhir-security-layer-integration
+
+server:
+  port: 8080
+
+# ---------------------------------------------------------------------------
+# FHIR Security Layer — organization policy (Policy Administration Point).
+# Adding the starter dependency auto-configures everything; this block is the
+# only configuration an application needs to write.
+# ---------------------------------------------------------------------------
+fhir-security:
+  enabled: true
+  super-admin-override: true
+  combining-algorithm: DENY_OVERRIDES
+  environment: dev
+
+  jwt:
+    # HS256 shared secret for LOCAL/DEV token validation (>= 32 chars). In production omit this and
+    # configure spring.security.oauth2.resourceserver.jwt.* (JWKS/issuer) instead.
+    secret: "${JWT_SECRET:dev-secret-change-me-please-32bytes-minimum-0123456789}"
+    roles-claim: roles
+    permissions-claim: permissions
+    organization-claim: organization
+    department-claim: department
+    state-claim: state
+
+  # RBAC: role -> permissions
+  roles:
+    CLINICIAN:
+      permissions: [PATIENT_READ, PATIENT_UPDATE, OBSERVATION_READ, ENCOUNTER_READ, PRACTITIONER_READ]
+    DELEGATE:
+      permissions: [PATIENT_READ_LIMITED, OBSERVATION_READ]
+    OPERATIONS:
+      permissions: [ADMIN_ACCESS]
+    STATE_BOARD:
+      permissions: [REGULATORY_READ]
+    ADMIN:
+      permissions: [PATIENT_READ, PATIENT_UPDATE, PATIENT_DELETE, OBSERVATION_READ, ADMIN_ACCESS]
+    SUPER_ADMIN:
+      permissions: [PATIENT_READ, PATIENT_UPDATE, PATIENT_DELETE, ADMIN_ACCESS]
+
+  # Multi-tenant policy overrides
+  organizations:
+    hospital-a:
+      strict-mode: true
+    hospital-b:
+      strict-mode: false
+
+  # ABAC: built-in relationship rules + declarative SpEL rules
+  abac:
+    same-organization: true
+    assigned-clinician: true
+    rules:
+      - name: state-board-same-state
+        when: "subject.state == resource.attributes['state']"
+        effect: REQUIRE
+        applies-to-roles: [STATE_BOARD]
+
+  audit:
+    enabled: true
+
+  cache:
+    enabled: true
+    ttl-seconds: 300
+    maximum-size: 10000
+
+  web:
+    configure-security: true
+    public-paths:
+      - /actuator/**
+      - /auth/token
+    access-denied-message: "Access Denied"
+    unauthorized-message: "Unauthorized"
+
+# Example: restrict DELEGATE access to business hours (defaults are 0..24 = always allowed)
+sample:
+  delegate:
+    start-hour: 0
+    end-hour: 24
+  fhir:
+    base-url: "http://localhost:8080/fhir"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+
+logging:
+  level:
+    fhir.security.audit: INFO
+    com.mb.fhir_security_layer: INFO
