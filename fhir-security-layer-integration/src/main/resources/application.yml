@@ -80,7 +80,7 @@ sample:
     start-hour: 0
     end-hour: 24
   fhir:
-    base-url: "http://localhost:8080/fhir"
+    base-url: "http://hapi.fhir.org/baseR4"
 
 management:
   endpoints:

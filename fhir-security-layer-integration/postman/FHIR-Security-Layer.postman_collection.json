@@ -1,0 +1,1825 @@
+{
+  "info": {
+    "name": "FHIR Security Layer API",
+    "description": "Complete API collection for FHIR Security Layer - RBAC/ABAC authorization for healthcare applications.\n\n## Setup Instructions\n1. Import the accompanying environment file\n2. Run the \"Generate All Tokens\" folder requests first\n3. Tokens will be automatically saved to environment variables\n4. Run other test folders as needed\n\n## Test Users\n- CLINICIAN (123): Full patient access for assigned patients\n- DELEGATE (456): Limited view access\n- OPERATIONS (777): Admin access only\n- ADMIN (888): Full access with delete\n- SUPER_ADMIN (999): Policy override, cross-org access",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Info",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status is UP', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.status).to.eql('UP');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Check if the application is running and healthy."
+          },
+          "response": [
+            {
+              "name": "Health Check - Success",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/actuator/health",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["actuator", "health"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": \"UP\",\n  \"groups\": [\"liveness\", \"readiness\"]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Application Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/info",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "info"]
+            },
+            "description": "Get application information."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Generate All Tokens",
+      "description": "Run all requests in this folder first to populate token variables.",
+      "item": [
+        {
+          "name": "Generate CLINICIAN Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Has access_token', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('access_token');",
+                  "    pm.environment.set('clinicianToken', jsonData.access_token);",
+                  "    console.log('CLINICIAN token saved');",
+                  "});",
+                  "",
+                  "pm.test('Token type is Bearer', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.token_type).to.eql('Bearer');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/token?userId=123&role=CLINICIAN&organization=hospital-a",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "token"],
+              "query": [
+                {"key": "userId", "value": "123", "description": "User identifier"},
+                {"key": "role", "value": "CLINICIAN", "description": "User role"},
+                {"key": "organization", "value": "hospital-a", "description": "Organization/tenant"}
+              ]
+            },
+            "description": "Generate JWT token for CLINICIAN role (userId: 123, organization: hospital-a).\n\nPermissions: PATIENT_READ, PATIENT_UPDATE, OBSERVATION_READ, ENCOUNTER_READ, PRACTITIONER_READ"
+          },
+          "response": [
+            {
+              "name": "Token Generated",
+              "originalRequest": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{baseUrl}}/auth/token?userId=123&role=CLINICIAN&organization=hospital-a",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["auth", "token"],
+                  "query": [
+                    {"key": "userId", "value": "123"},
+                    {"key": "role", "value": "CLINICIAN"},
+                    {"key": "organization", "value": "hospital-a"}
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"access_token\": \"eyJhbGciOiJIUzI1NiJ9...\",\n  \"token_type\": \"Bearer\",\n  \"expires_in\": 3600,\n  \"authorization_header\": \"Bearer eyJhbGciOiJIUzI1NiJ9...\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Generate DELEGATE Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "pm.environment.set('delegateToken', jsonData.access_token);",
+                  "console.log('DELEGATE token saved');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/token?userId=456&role=DELEGATE&organization=hospital-a",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "token"],
+              "query": [
+                {"key": "userId", "value": "456"},
+                {"key": "role", "value": "DELEGATE"},
+                {"key": "organization", "value": "hospital-a"}
+              ]
+            },
+            "description": "Generate JWT token for DELEGATE role (userId: 456).\n\nPermissions: PATIENT_READ_LIMITED, OBSERVATION_READ\n\nDELEGATES see LIMITED view (no SSN, diagnosis, phone)."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate OPERATIONS Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "pm.environment.set('operationsToken', jsonData.access_token);",
+                  "console.log('OPERATIONS token saved');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/token?userId=777&role=OPERATIONS&organization=hospital-a",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "token"],
+              "query": [
+                {"key": "userId", "value": "777"},
+                {"key": "role", "value": "OPERATIONS"},
+                {"key": "organization", "value": "hospital-a"}
+              ]
+            },
+            "description": "Generate JWT token for OPERATIONS role (userId: 777).\n\nPermissions: ADMIN_ACCESS\n\nOPERATIONS cannot access patient data, only admin APIs."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate ADMIN Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "pm.environment.set('adminToken', jsonData.access_token);",
+                  "console.log('ADMIN token saved');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/token?userId=888&role=ADMIN&organization=hospital-a",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "token"],
+              "query": [
+                {"key": "userId", "value": "888"},
+                {"key": "role", "value": "ADMIN"},
+                {"key": "organization", "value": "hospital-a"}
+              ]
+            },
+            "description": "Generate JWT token for ADMIN role (userId: 888).\n\nPermissions: PATIENT_READ, PATIENT_UPDATE, PATIENT_DELETE, OBSERVATION_READ, ADMIN_ACCESS"
+          },
+          "response": []
+        },
+        {
+          "name": "Generate SUPER_ADMIN Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "pm.environment.set('superAdminToken', jsonData.access_token);",
+                  "console.log('SUPER_ADMIN token saved');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/token?userId=999&role=SUPER_ADMIN&organization=global",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "token"],
+              "query": [
+                {"key": "userId", "value": "999"},
+                {"key": "role", "value": "SUPER_ADMIN"},
+                {"key": "organization", "value": "global"}
+              ]
+            },
+            "description": "Generate JWT token for SUPER_ADMIN role (userId: 999).\n\nSUPER_ADMIN has policy override - can access any organization's data.\nAll actions are still audited."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate STATE_BOARD Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "pm.environment.set('stateBoardToken', jsonData.access_token);",
+                  "console.log('STATE_BOARD token saved');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/token?userId=900&role=STATE_BOARD&organization=state-board&state=CA",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "token"],
+              "query": [
+                {"key": "userId", "value": "900"},
+                {"key": "role", "value": "STATE_BOARD"},
+                {"key": "organization", "value": "state-board"},
+                {"key": "state", "value": "CA"}
+              ]
+            },
+            "description": "Generate JWT token for STATE_BOARD role with state attribute.\n\nPermissions: REGULATORY_READ"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Patient API - CLINICIAN",
+      "description": "Test patient endpoints with CLINICIAN role.\nCLINICIAN (userId: 123) is assigned to Patient 100.",
+      "item": [
+        {
+          "name": "Get Assigned Patient (200 FULL)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('View is FULL', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.view).to.eql('FULL');",
+                  "});",
+                  "",
+                  "pm.test('SSN is present', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.ssn).to.not.be.null;",
+                  "});",
+                  "",
+                  "pm.test('Patient ID is 100', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.id).to.eql('100');",
+                  "});",
+                  "",
+                  "pm.test('Organization is hospital-a', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.organization).to.eql('hospital-a');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "CLINICIAN 123 reads Patient 100 (assigned to them).\n\nExpected: 200 with FULL view including SSN, diagnosis, phone."
+          },
+          "response": [
+            {
+              "name": "Full Patient View",
+              "originalRequest": {
+                "method": "GET",
+                "header": [{"key": "Authorization", "value": "Bearer {{clinicianToken}}"}],
+                "url": {"raw": "{{baseUrl}}/api/patients/100", "host": ["{{baseUrl}}"], "path": ["api", "patients", "100"]}
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"id\": \"100\",\n  \"name\": \"Alice Anderson\",\n  \"birthDate\": \"1980-05-12\",\n  \"gender\": \"female\",\n  \"organization\": \"hospital-a\",\n  \"assignedClinician\": \"123\",\n  \"ssn\": \"111-22-3333\",\n  \"diagnosis\": \"Essential hypertension\",\n  \"phone\": \"555-0100\",\n  \"view\": \"FULL\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Non-Assigned Patient (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403 Forbidden', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Message is Access Denied', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.message).to.eql('Access Denied');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/101",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "101"]
+            },
+            "description": "CLINICIAN 123 tries to read Patient 101 (assigned to clinician 456).\n\nExpected: 403 - AssignedClinicianRule denies access."
+          },
+          "response": [
+            {
+              "name": "Access Denied",
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": 403,\n  \"message\": \"Access Denied\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Cross-Org Patient (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403 Forbidden', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Cross-org access denied', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.message).to.eql('Access Denied');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/200",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "200"]
+            },
+            "description": "CLINICIAN from hospital-a tries to read Patient 200 from hospital-b.\n\nExpected: 403 - SameOrganizationRule denies cross-org access."
+          },
+          "response": []
+        },
+        {
+          "name": "Search Patients",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns array', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test('Only hospital-a patients', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    jsonData.forEach(function(patient) {",
+                  "        pm.expect(patient.organization).to.eql('hospital-a');",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients"]
+            },
+            "description": "Search all patients. Results are filtered to caller's organization."
+          },
+          "response": []
+        },
+        {
+          "name": "Search Patients by Family Name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Filtered by family name', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.length).to.be.at.least(1);",
+                  "    pm.expect(jsonData[0].name).to.include('Anderson');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients?family=Anderson",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients"],
+              "query": [
+                {"key": "family", "value": "Anderson"}
+              ]
+            },
+            "description": "Search patients by family name."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Assigned Patient (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns updated patient', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.id).to.eql('100');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"diagnosis\": \"Updated diagnosis\",\n  \"phone\": \"555-9999\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "Update patient 100 (assigned to clinician 123).\n\nNote: Demo implementation verifies authorization but doesn't persist changes."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Non-Assigned Patient (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"diagnosis\": \"Attempt to update\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/101",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "101"]
+            },
+            "description": "CLINICIAN 123 tries to update Patient 101 (not assigned).\n\nExpected: 403"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Patient (403 - No Permission)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('CLINICIAN cannot delete', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.message).to.eql('Access Denied');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "CLINICIAN tries to delete patient.\n\nExpected: 403 - CLINICIAN doesn't have PATIENT_DELETE permission."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Patient API - DELEGATE",
+      "description": "Test patient endpoints with DELEGATE role.\nDELEGATE gets LIMITED view (no SSN, diagnosis, phone).",
+      "item": [
+        {
+          "name": "Get Patient (200 LIMITED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('View is LIMITED', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.view).to.eql('LIMITED');",
+                  "});",
+                  "",
+                  "pm.test('SSN is null (redacted)', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.ssn).to.be.null;",
+                  "});",
+                  "",
+                  "pm.test('Diagnosis is null (redacted)', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.diagnosis).to.be.null;",
+                  "});",
+                  "",
+                  "pm.test('Phone is null (redacted)', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.phone).to.be.null;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{delegateToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "DELEGATE reads a patient.\n\nExpected: 200 with LIMITED view - SSN, diagnosis, phone are null."
+          },
+          "response": [
+            {
+              "name": "Limited Patient View",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"id\": \"100\",\n  \"name\": \"Alice Anderson\",\n  \"birthDate\": \"1980-05-12\",\n  \"gender\": \"female\",\n  \"organization\": \"hospital-a\",\n  \"assignedClinician\": null,\n  \"ssn\": null,\n  \"diagnosis\": null,\n  \"phone\": null,\n  \"view\": \"LIMITED\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Search Patients (LIMITED View)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('All results have LIMITED view', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    jsonData.forEach(function(patient) {",
+                  "        pm.expect(patient.view).to.eql('LIMITED');",
+                  "        pm.expect(patient.ssn).to.be.null;",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{delegateToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients"]
+            },
+            "description": "DELEGATE searches patients - all results have LIMITED view."
+          },
+          "response": []
+        },
+        {
+          "name": "Cross-Org Patient (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{delegateToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/200",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "200"]
+            },
+            "description": "DELEGATE from hospital-a tries to access hospital-b patient.\n\nExpected: 403"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Patient (403 - No Permission)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{delegateToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"diagnosis\": \"Attempt\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "DELEGATE tries to update patient.\n\nExpected: 403 - DELEGATE doesn't have PATIENT_UPDATE permission."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Patient API - OPERATIONS",
+      "description": "Test patient endpoints with OPERATIONS role.\nOPERATIONS has ADMIN_ACCESS only, not PATIENT_READ.",
+      "item": [
+        {
+          "name": "Get Patient (403 - No Permission)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('OPERATIONS cannot read patients', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.message).to.eql('Access Denied');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "OPERATIONS tries to read patient.\n\nExpected: 403 - OPERATIONS doesn't have PATIENT_READ permission."
+          },
+          "response": []
+        },
+        {
+          "name": "Search Patients (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients"]
+            },
+            "description": "OPERATIONS tries to search patients.\n\nExpected: 403"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Patient API - ADMIN",
+      "description": "Test patient endpoints with ADMIN role.\nADMIN has full access including DELETE.",
+      "item": [
+        {
+          "name": "Get Patient (200 FULL)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('ADMIN gets FULL view', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.view).to.eql('FULL');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "ADMIN reads patient.\n\nExpected: 200 with FULL view."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Patient (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"diagnosis\": \"Admin update\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "ADMIN updates patient (not restricted by assigned clinician rule)."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Patient (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 204 No Content', function() {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "ADMIN deletes patient.\n\nExpected: 204 No Content"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "7. Patient API - SUPER_ADMIN",
+      "description": "Test SUPER_ADMIN policy override.\nSUPER_ADMIN can access any organization's data.",
+      "item": [
+        {
+          "name": "Get Cross-Org Patient (200 Override)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Can access hospital-b patient', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.organization).to.eql('hospital-b');",
+                  "});",
+                  "",
+                  "pm.test('Gets FULL view', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.view).to.eql('FULL');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/200",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "200"]
+            },
+            "description": "SUPER_ADMIN (org: global) reads Patient 200 (org: hospital-b).\n\nExpected: 200 - Policy override allows cross-org access."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Any Patient (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 204', function() {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/101",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "101"]
+            },
+            "description": "SUPER_ADMIN deletes any patient."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "8. Admin API",
+      "description": "Test admin endpoints. Requires ADMIN_ACCESS permission.",
+      "item": [
+        {
+          "name": "OPERATIONS - Get Users (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns array of users', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            },
+            "description": "OPERATIONS reads admin user list.\n\nExpected: 200 - OPERATIONS has ADMIN_ACCESS."
+          },
+          "response": [
+            {
+              "name": "User List",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "[\n  {\"userId\": \"123\", \"organization\": \"hospital-a\", \"role\": \"CLINICIAN\"},\n  {\"userId\": \"456\", \"organization\": \"hospital-a\", \"role\": \"DELEGATE\"}\n]"
+            }
+          ]
+        },
+        {
+          "name": "CLINICIAN - Get Users (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            },
+            "description": "CLINICIAN tries to access admin endpoint.\n\nExpected: 403 - CLINICIAN doesn't have ADMIN_ACCESS."
+          },
+          "response": []
+        },
+        {
+          "name": "Access Summary Report (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Has totalPatients', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('totalPatients');",
+                  "});",
+                  "",
+                  "pm.test('Has tenants', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('tenants');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reports/access-summary",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "reports", "access-summary"]
+            },
+            "description": "Get access summary report."
+          },
+          "response": [
+            {
+              "name": "Access Summary",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"tenants\": [\"hospital-a\", \"hospital-b\"],\n  \"totalPatients\": 3,\n  \"generatedBy\": \"OPERATIONS\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. FHIR API",
+      "description": "Test embedded HAPI FHIR server at /fhir/*.\nSame RBAC/ABAC rules apply via interceptor.",
+      "item": [
+        {
+          "name": "CLINICIAN - Read FHIR Patient (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Is FHIR Patient resource', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.resourceType).to.eql('Patient');",
+                  "});",
+                  "",
+                  "pm.test('Has correct ID', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.id).to.eql('100');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/fhir+json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Patient/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Patient", "100"]
+            },
+            "description": "CLINICIAN reads FHIR Patient resource."
+          },
+          "response": [
+            {
+              "name": "FHIR Patient",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"resourceType\": \"Patient\",\n  \"id\": \"100\",\n  \"identifier\": [{\"system\": \"urn:fhir-security:organization\", \"value\": \"hospital-a\"}],\n  \"name\": [{\"family\": \"Anderson\", \"given\": [\"Alice\"]}],\n  \"gender\": \"female\",\n  \"birthDate\": \"1980-05-12\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "CLINICIAN - Read Non-Assigned (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Is OperationOutcome', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.resourceType).to.eql('OperationOutcome');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/fhir+json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Patient/101",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Patient", "101"]
+            },
+            "description": "CLINICIAN tries to read non-assigned patient via FHIR.\n\nExpected: 403 OperationOutcome"
+          },
+          "response": [
+            {
+              "name": "FHIR OperationOutcome",
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"resourceType\": \"OperationOutcome\",\n  \"issue\": [{\n    \"severity\": \"error\",\n    \"code\": \"processing\",\n    \"diagnostics\": \"Access Denied\"\n  }]\n}"
+            }
+          ]
+        },
+        {
+          "name": "DELEGATE - Read FHIR Patient (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Is FHIR Patient', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.resourceType).to.eql('Patient');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{delegateToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/fhir+json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Patient/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Patient", "100"]
+            },
+            "description": "DELEGATE reads FHIR Patient (uses PATIENT_READ_LIMITED permission)."
+          },
+          "response": []
+        },
+        {
+          "name": "OPERATIONS - Read FHIR Patient (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/fhir+json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Patient/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Patient", "100"]
+            },
+            "description": "OPERATIONS tries to read FHIR Patient.\n\nExpected: 403"
+          },
+          "response": []
+        },
+        {
+          "name": "CLINICIAN - Search FHIR Patients (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Is FHIR Bundle', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.resourceType).to.eql('Bundle');",
+                  "    pm.expect(jsonData.type).to.eql('searchset');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/fhir+json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Patient",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Patient"]
+            },
+            "description": "CLINICIAN searches FHIR Patients.\n\nReturns a FHIR Bundle with searchset results."
+          },
+          "response": []
+        },
+        {
+          "name": "Search by Family Name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clinicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/fhir+json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Patient?family=Anderson",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Patient"],
+              "query": [
+                {"key": "family", "value": "Anderson"}
+              ]
+            },
+            "description": "Search FHIR Patients by family name."
+          },
+          "response": []
+        },
+        {
+          "name": "SUPER_ADMIN - Cross-Org FHIR (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Can access hospital-b patient', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.id).to.eql('200');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/fhir+json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Patient/200",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Patient", "200"]
+            },
+            "description": "SUPER_ADMIN reads cross-org FHIR Patient."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "10. Authentication Tests",
+      "description": "Test authentication error handling.",
+      "item": [
+        {
+          "name": "No Token - REST API (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', function() {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Message is Unauthorized', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.message).to.eql('Unauthorized');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "Request without Authorization header.\n\nExpected: 401 Unauthorized"
+          },
+          "response": [
+            {
+              "name": "Unauthorized",
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": 401,\n  \"message\": \"Unauthorized\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "No Token - FHIR API (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 401', function() {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/fhir+json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Patient/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Patient", "100"]
+            },
+            "description": "FHIR request without token.\n\nExpected: 401"
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 401', function() {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid.token.here",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "100"]
+            },
+            "description": "Request with invalid/malformed token.\n\nExpected: 401"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "11. Error Handling",
+      "description": "Test error responses.",
+      "item": [
+        {
+          "name": "Patient Not Found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', function() {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patients", "999"]
+            },
+            "description": "Request for non-existent patient.\n\nExpected: 404 Not Found"
+          },
+          "response": [
+            {
+              "name": "Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"timestamp\": \"2026-07-11T10:00:00.000Z\",\n  \"status\": 404,\n  \"error\": \"Not Found\",\n  \"path\": \"/api/patients/999\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "FHIR Resource Not Found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', function() {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Is OperationOutcome', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.resourceType).to.eql('OperationOutcome');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/fhir+json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Patient/999",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Patient", "999"]
+            },
+            "description": "FHIR request for non-existent patient.\n\nExpected: 404 with OperationOutcome"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

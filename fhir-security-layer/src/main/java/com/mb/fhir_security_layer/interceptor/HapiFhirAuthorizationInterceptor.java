@@ -78,12 +78,20 @@ public class HapiFhirAuthorizationInterceptor {
         Subject subject = subjectResolver.resolve(authentication).orElse(null);
         String tenant = (subject == null) ? null : tenantResolver.resolveTenant(subject, authentication);
 
-        RequestContext request = RequestContext.builder()
+        RequestContext.Builder requestBuilder = RequestContext.builder()
                 .httpMethod(requestDetails.getRequestType() == null ? null : requestDetails.getRequestType().name())
                 .endpoint(requestDetails.getCompleteUrl())
                 .action(action)
-                .resourceType(resourceType)
-                .build();
+                .resourceType(resourceType);
+
+        // For READ and SEARCH actions, also accept LIMITED permission variants (e.g., PATIENT_READ_LIMITED)
+        // This aligns with how @FhirAccess controllers can specify multiple acceptable permissions.
+        if (resourceType != null && (action == FhirAction.READ || action == FhirAction.SEARCH)) {
+            String basePermission = resourceType.toUpperCase() + "_READ";
+            requestBuilder.requiredPermissions(java.util.Set.of(basePermission, basePermission + "_LIMITED"));
+        }
+
+        RequestContext request = requestBuilder.build();
 
         AuthorizationContext context = AuthorizationContext.builder()
                 .subject(subject)
